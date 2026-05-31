@@ -1,9 +1,7 @@
 package com.bezkoder.spring.jdbc.controller;
 
-import java.util.ArrayList;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -25,18 +23,18 @@ import com.bezkoder.spring.jdbc.repository.TutorialRepository;
 @RequestMapping("/api")
 public class TutorialController {
 
-  @Autowired
-  TutorialRepository tutorialRepository;
+  private final TutorialRepository tutorialRepository;
+
+  public TutorialController(TutorialRepository tutorialRepository) {
+    this.tutorialRepository = tutorialRepository;
+  }
 
   @GetMapping("/tutorials")
   public ResponseEntity<List<Tutorial>> getAllTutorials(@RequestParam(required = false) String title) {
     try {
-      List<Tutorial> tutorials = new ArrayList<Tutorial>();
-
-      if (title == null)
-        tutorialRepository.findAll().forEach(tutorials::add);
-      else
-        tutorialRepository.findByTitleContaining(title).forEach(tutorials::add);
+      List<Tutorial> tutorials = title == null
+          ? tutorialRepository.findAll()
+          : tutorialRepository.findByTitleContaining(title);
 
       if (tutorials.isEmpty()) {
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
@@ -62,7 +60,7 @@ public class TutorialController {
   @PostMapping("/tutorials")
   public ResponseEntity<String> createTutorial(@RequestBody Tutorial tutorial) {
     try {
-      tutorialRepository.save(new Tutorial(tutorial.getTitle(), tutorial.getDescription(), false));
+      tutorialRepository.save(new Tutorial(tutorial.title(), tutorial.description(), false));
       return new ResponseEntity<>("Tutorial was created successfully.", HttpStatus.CREATED);
     } catch (Exception e) {
       return new ResponseEntity<>(null, HttpStatus.INTERNAL_SERVER_ERROR);
@@ -71,15 +69,11 @@ public class TutorialController {
 
   @PutMapping("/tutorials/{id}")
   public ResponseEntity<String> updateTutorial(@PathVariable("id") long id, @RequestBody Tutorial tutorial) {
-    Tutorial _tutorial = tutorialRepository.findById(id);
+    Tutorial existing = tutorialRepository.findById(id);
 
-    if (_tutorial != null) {
-      _tutorial.setId(id);
-      _tutorial.setTitle(tutorial.getTitle());
-      _tutorial.setDescription(tutorial.getDescription());
-      _tutorial.setPublished(tutorial.isPublished());
-
-      tutorialRepository.update(_tutorial);
+    if (existing != null) {
+      Tutorial updated = new Tutorial(id, tutorial.title(), tutorial.description(), tutorial.published());
+      tutorialRepository.update(updated);
       return new ResponseEntity<>("Tutorial was updated successfully.", HttpStatus.OK);
     } else {
       return new ResponseEntity<>("Cannot find Tutorial with id=" + id, HttpStatus.NOT_FOUND);
